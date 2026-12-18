@@ -1,0 +1,70 @@
+version: 2
+
+project_name: emv
+
+before:
+  hooks:
+    - sh -c 'mkdir -p .completions && go run ./cmd/emv completion bash > .completions/emv.bash && go run ./cmd/emv completion zsh > .completions/_emv && go run ./cmd/emv completion fish > .completions/emv.fish'
+
+builds:
+  - id: emv
+    main: ./cmd/emv
+    binary: emv
+    flags: [-trimpath]
+    ldflags: [-s -w -X main.version={{ .Tag }} -X main.commit={{ .ShortCommit }}]
+    env: [CGO_ENABLED=0]
+    goos: [linux, windows, darwin]
+    goarch: [arm64, amd64]
+
+archives:
+  - formats: [tar.gz]
+    files:
+      - LICENSE
+      - README.md
+      - src: .completions/*
+        dst: completions
+        strip_parent: true
+    name_template: >-
+      {{ .ProjectName }}_{{ title .Os }}_{{- if eq .Arch "amd64" }}x86_64{{- else }}{{ .Arch }}{{ end }}
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+
+nfpms:
+  - &package
+    id: deb
+    ids: [emv]
+    package_name: emv
+    file_name_template: "{{ .PackageName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    maintainer: Christopher Lillthors <2980023+christopherL91@users.noreply.github.com>
+    vendor: smartcard-go
+    homepage: https://github.com/smartcard-go/emv
+    description: Pure-Go read-only EMV payment card inspector (contact and contactless).
+    license: MIT
+    section: utils
+    formats: [deb]
+    dependencies: [libpcsclite1]
+    recommends: [pcsc-lite]
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/emv/LICENSE
+        type: license
+      - src: .completions/emv.bash
+        dst: /usr/share/bash-completion/completions/emv
+      - src: .completions/_emv
+        dst: /usr/share/zsh/vendor-completions/_emv
+      - src: .completions/emv.fish
+        dst: /usr/share/fish/vendor_completions.d/emv.fish
+  - <<: *package
+    id: rpm
+    formats: [rpm]
+    dependencies: [pcsc-lite-libs]
+    recommends: [pcsc-lite]
+
+changelog:
+  use: github-native
+
+release:
+  github:
+    owner: smartcard-go
+    name: emv
